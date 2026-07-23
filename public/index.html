@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Monitor de APIs - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4 sm:p-6">
+    <div class="max-w-4xl mx-auto">
+        <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
+            <h1 class="text-2xl font-bold text-blue-400">⚡ Monitor de APIs SaaS</h1>
+            <div id="auth-status" class="text-sm text-gray-400">Não autenticado</div>
+        </header>
+
+        <!-- Seção de Autenticação (Login / Registro) -->
+        <div id="login-section" class="bg-gray-800 p-4 sm:p-6 rounded-lg shadow mb-6">
+            <div class="flex border-b border-gray-700 mb-4 pb-2 gap-4">
+                <button onclick="alternarAba('login')" id="btn-tab-login" class="font-semibold text-blue-400 border-b-2 border-blue-400 pb-1">Entrar</button>
+                <button onclick="alternarAba('register')" id="btn-tab-register" class="font-semibold text-gray-400 pb-1">Criar Conta</button>
+            </div>
+
+            <!-- Formulário de Login -->
+            <div id="form-login" class="flex flex-col sm:flex-row gap-4">
+                <input type="email" id="login-email" placeholder="E-mail" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                <input type="password" id="login-password" placeholder="Senha" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                <button onclick="fazerLogin()" class="bg-blue-600 hover:bg-blue-500 px-6 py-2 rounded font-semibold transition">Entrar</button>
+            </div>
+
+            <!-- Formulário de Registro -->
+            <div id="form-register" class="flex flex-col sm:flex-row gap-4 hidden">
+                <input type="email" id="reg-email" placeholder="Seu e-mail" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                <input type="password" id="reg-password" placeholder="Sua senha" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                <button onclick="fazerRegistro()" class="bg-green-600 hover:bg-green-500 px-6 py-2 rounded font-semibold transition">Cadastrar</button>
+            </div>
+        </div>
+
+        <!-- Seção do Dashboard (Visível apenas após login) -->
+        <div id="dashboard-section" class="hidden space-y-6">
+            <!-- Cadastro de API -->
+            <div class="bg-gray-800 p-4 sm:p-6 rounded-lg shadow">
+                <h2 class="text-lg font-semibold mb-4">➕ Cadastrar Nova API</h2>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <input type="text" id="api-name" placeholder="Nome da API (ex: Meu Servidor)" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                    <input type="text" id="api-url" placeholder="URL (ex: https://api.exemplo.com)" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                    <button onclick="cadastrarApi()" class="bg-green-600 hover:bg-green-500 px-6 py-2 rounded font-semibold transition">Adicionar</button>
+                </div>
+            </div>
+
+            <!-- Lista de APIs Monitoradas -->
+            <div class="bg-gray-800 p-4 sm:p-6 rounded-lg shadow">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="text-lg font-semibold">📊 Suas APIs Monitoradas</h2>
+                    <button onclick="carregarApis()" class="text-sm text-blue-400 hover:underline">🔄 Atualizar</button>
+                </div>
+                <div id="api-list" class="space-y-3">
+                    <p class="text-gray-400 text-sm">Carregando...</p>
+                </div>
+            </div>
+
+            <!-- Configuração de Webhook do Discord -->
+            <div class="bg-gray-800 p-4 sm:p-6 rounded-lg shadow">
+                <h2 class="text-lg font-semibold mb-4">🔔 Configurar Webhook do Discord</h2>
+                <div class="flex flex-col sm:flex-row gap-4">
+                    <input type="text" id="user-webhook" placeholder="Cole sua URL do Webhook do Discord aqui" class="bg-gray-700 px-4 py-2 rounded flex-1 border border-gray-600 focus:outline-none focus:border-blue-500">
+                    <button onclick="salvarWebhook()" class="bg-blue-600 hover:bg-blue-500 px-6 py-2 rounded font-semibold transition">Salvar Webhook</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:3000';
+        let token = localStorage.getItem('token') || '';
+
+        if (token) {
+            document.getElementById('login-section').classList.add('hidden');
+            document.getElementById('dashboard-section').classList.remove('hidden');
+            document.getElementById('auth-status').innerText = 'Autenticado ✅';
+            carregarApis();
+        }
+
+        function alternarAba(aba) {
+            const fLogin = document.getElementById('form-login');
+            const fRegister = document.getElementById('form-register');
+            const bLogin = document.getElementById('btn-tab-login');
+            const bRegister = document.getElementById('btn-tab-register');
+
+            if (aba === 'login') {
+                fLogin.classList.remove('hidden');
+                fRegister.classList.add('hidden');
+                bLogin.className = 'font-semibold text-blue-400 border-b-2 border-blue-400 pb-1';
+                bRegister.className = 'font-semibold text-gray-400 pb-1';
+            } else {
+                fLogin.classList.add('hidden');
+                fRegister.classList.remove('hidden');
+                bRegister.className = 'font-semibold text-blue-400 border-b-2 border-blue-400 pb-1';
+                bLogin.className = 'font-semibold text-gray-400 pb-1';
+            }
+        }
+
+        async function fazerRegistro() {
+            const email = document.getElementById('reg-email').value;
+            const password = document.getElementById('reg-password').value;
+
+            try {
+                const res = await fetch(`${API_BASE}/auth/register`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+
+                if (res.ok) {
+                    alert('Conta criada com sucesso! Faça login com suas credenciais.');
+                    alternarAba('login');
+                    document.getElementById('login-email').value = email;
+                } else {
+                    const err = await res.json();
+                    alert('Erro ao registrar: ' + (err.message || 'Verifique os dados'));
+                }
+            } catch (err) {
+                alert('Erro ao conectar com a API backend.');
+            }
+        }
+
+        async function fazerLogin() {
+            const email = document.getElementById('login-email').value;
+            const password = document.getElementById('login-password').value;
+
+            try {
+                const res = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email, password })
+                });
+                const data = await res.json();
+                
+                if (res.ok && data.access_token) {
+                    token = data.access_token;
+                    localStorage.setItem('token', token);
+                    document.getElementById('login-section').classList.add('hidden');
+                    document.getElementById('dashboard-section').classList.remove('hidden');
+                    document.getElementById('auth-status').innerText = 'Autenticado ✅';
+                    carregarApis();
+                } else {
+                    alert('Erro no login: Verifique e-mail e senha.');
+                }
+            } catch (err) {
+                alert('Erro ao conectar com a API backend.');
+            }
+        }
+
+        async function carregarApis() {
+            try {
+                const res = await fetch(`${API_BASE}/apis`, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                });
+
+                if (res.status === 401) {
+                    localStorage.removeItem('token');
+                    location.reload();
+                    return;
+                }
+
+                const apis = await res.json();
+                const container = document.getElementById('api-list');
+                
+                if (!Array.isArray(apis) || apis.length === 0) {
+                    container.innerHTML = '<p class="text-gray-400 text-sm">Nenhuma API cadastrada ainda.</p>';
+                    return;
+                }
+
+                container.innerHTML = apis.map(api => {
+                    const corStatus = api.status === 'UP' ? 'bg-green-500/20 text-green-400 border-green-500/30' : 
+                                              api.status === 'DOWN' ? 'bg-red-500/20 text-red-400 border-red-500/30' : 'bg-yellow-500/20 text-yellow-400 border-yellow-500/30';
+                    
+                    return `
+                        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between bg-gray-700/50 p-4 rounded border border-gray-700 gap-4">
+                            <div>
+                                <h3 class="font-bold text-lg">${api.name}</h3>
+                                <a href="${api.url}" target="_blank" class="text-xs text-blue-400 hover:underline break-all">${api.url}</a>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                                <span class="px-3 py-1 rounded text-xs font-bold border ${corStatus}">${api.status}</span>
+                                <span class="text-sm text-gray-300">⏱️ ${api.responseTime}ms</span>
+                                <span class="text-sm font-semibold text-blue-300">📈 Uptime: ${api.uptimePercentage || '100.0%'}</span>
+                                <button onclick="deletarApi('${api.id}')" class="text-red-400 hover:text-red-300 text-sm ml-2">🗑️</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                console.error(err);
+                document.getElementById('api-list').innerHTML = '<p class="text-red-400 text-sm">Erro ao carregar APIs.</p>';
+            }
+        }
+
+        async function cadastrarApi() {
+            const name = document.getElementById('api-name').value;
+            const url = document.getElementById('api-url').value;
+
+            if (!name || !url) {
+                alert('Preencha o nome e a URL!');
+                return;
+            }
+
+            await fetch(`${API_BASE}/apis`, {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({ name, url })
+            });
+
+            document.getElementById('api-name').value = '';
+            document.getElementById('api-url').value = '';
+            carregarApis();
+        }
+
+        async function deletarApi(id) {
+            if (!confirm('Deseja realmente remover esta API?')) return;
+
+            await fetch(`${API_BASE}/apis/${id}`, {
+                method: 'DELETE',
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            carregarApis();
+        }
+
+        async function salvarWebhook() {
+            const discordWebhook = document.getElementById('user-webhook').value;
+
+            if (!discordWebhook) {
+                alert('Insira a URL do Webhook!');
+                return;
+            }
+
+            try {
+                const res = await fetch(`${API_BASE}/auth/webhook`, {
+                    method: 'PUT',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ discordWebhook })
+                });
+
+                if (res.ok) {
+                    alert('Webhook do Discord salvo com sucesso!');
+                    document.getElementById('user-webhook').value = '';
+                } else {
+                    alert('Erro ao salvar o webhook.');
+                }
+            } catch (err) {
+                alert('Erro de conexão com o servidor.');
+            }
+        }
+    </script>
+</body>
+</html>

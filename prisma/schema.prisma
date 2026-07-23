@@ -1,0 +1,30 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id        String        @id @default(uuid())
+  email     String        @unique
+  password  String
+  discordWebhook  String? 
+  createdAt DateTime      @default(now())
+  apis      ApiMonitor[]
+}
+
+model ApiMonitor {
+  id             String   @id @default(uuid())
+  name           String
+  url            String
+  status         String   @default("PENDING") // UP, DOWN, PENDING
+  responseTime   Int      @default(0)         // em milissegundos
+  totalChecks    Int      @default(0)         // <-- NOVO: Total de piques feitos
+  successfulChecks Int    @default(0)         // <-- NOVO: Total de piques com sucesso (UP)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
